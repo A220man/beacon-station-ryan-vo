@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.8.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.
@@ -81,3 +85,6 @@ Partial code published for continued development. Known issues: STATUS.md.
 - Agent Teams orchestration API stubbed; requires CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
 - LLM integration adapters not yet implemented (planned)
 - Single-user demo credentials in Keycloak realm export
+## Unreleased
+
+- auth-oidc: replaced skip-based placeholder tests in `backend/tests/test_oidc.py` with real assertions that `OIDCValidator.validate_token` raises HTTP 401 for missing, empty, and malformed tokens outside demo mode (7 tests passing).
