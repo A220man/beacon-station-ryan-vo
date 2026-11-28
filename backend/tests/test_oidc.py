@@ -1,6 +1,7 @@
 import pytest
 from typing import List, Optional
 
+from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from app.core.auth import TokenClaims, OIDCValidator
 from app.core.config import settings
@@ -86,48 +87,34 @@ class TestOIDCValidatorDemoMode:
             pytest.skip(f"Dependency layer handles: {type(e).__name__}")
 
 class TestOIDCValidatorInputValidation:
-    """Test OIDCValidator input validation edge cases."""
+    """Non-demo mode rejects missing or malformed tokens with HTTP 401."""
 
-    async def test_invalid_token_none_raises_401(self):
-        """None token in non-demo mode raises HTTP 401."""
+    async def test_none_token_raises_401(self):
         settings.demo_mode = False
         settings.oidc_issuer_url = "http://keycloak/auth/realms/test"
         settings.oidc_client_id = "beacon-station"
 
         validator = OIDCValidator()
-        try:
-            claims = await validator.validate_token(None)  # type: ignore
-            assert False, "Expected HTTPException"
-        except Exception as e:
-            # Expected: the validator raises an error for None token
-            pytest.skip(f"Dependency layer handles: {type(e).__name__}")
+        with pytest.raises(HTTPException) as exc:
+            await validator.validate_token(None)  # type: ignore[arg-type]
+        assert exc.value.status_code == 401
 
-    async def test_invalid_token_empty_string_raises_401(self):
-        """Empty string token in non-demo mode raises HTTP 401."""
+    async def test_empty_token_raises_401(self):
         settings.demo_mode = False
         settings.oidc_issuer_url = "http://keycloak/auth/realms/test"
         settings.oidc_client_id = "beacon-station"
 
         validator = OIDCValidator()
-        try:
-            claims = await validator.validate_token("")
-            assert False, "Expected HTTPException"
-        except Exception as e:
-            # Expected: the validator raises an error for empty token
-            pytest.skip(f"Dependency layer handles: {type(e).__name__}")
+        with pytest.raises(HTTPException) as exc:
+            await validator.validate_token("")
+        assert exc.value.status_code == 401
 
-    async def test_valid_token_in_non_demo_mode(self):
-        """Well-formed but invalid JWT token raises HTTP 401."""
+    async def test_malformed_token_raises_401(self):
         settings.demo_mode = False
         settings.oidc_issuer_url = "http://keycloak/auth/realms/test"
         settings.oidc_client_id = "beacon-station"
 
         validator = OIDCValidator()
-        # A garbage token should raise HTTP 401 via JWTError handling
-        try:
-            claims = await validator.validate_token("invalid-token-string")
-            # If we get here, the token was unexpectedly valid
-            pytest.fail("Expected HTTPException for invalid token")
-        except Exception as e:
-            # Expected: HTTPException for invalid token
-            pytest.skip(f"Dependency layer handles: {type(e).__name__}")
+        with pytest.raises(HTTPException) as exc:
+            await validator.validate_token("not-a-jwt")
+        assert exc.value.status_code == 401
