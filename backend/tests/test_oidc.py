@@ -118,3 +118,170 @@ class TestOIDCValidatorInputValidation:
         with pytest.raises(HTTPException) as exc:
             await validator.validate_token("not-a-jwt")
         assert exc.value.status_code == 401
+
+
+class TestOIDCValidatorSignatureVerification:
+    """Real RS256 signature validation against a synthetic JWKS.
+
+    Exercises the core acceptance path: a correctly signed token with a
+    matching `kid` is accepted; a token signed by an unknown key, or one
+    whose signature was tampered with, is rejected with HTTP 401.
+    """
+
+    def _make_keypair(self):
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives import serialization
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        private_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        numbers = key.public_key().public_numbers()
+        return str(kid) if False else private_pem, numbers
+
+    async def test_valid_signature_accepted(self, monkeypatch):
+        import json
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives import serialization
+        from jose import jwk as jose_jwk
+        from jose import jwt as jose_jwt
+
+        settings.demo_mode = False
+        settings.oidc_issuer_url = "http://keycloak/auth/realms/test"
+        settings.oidc_client_id = "beacon-station"
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        private_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        kid = "test-kid-1"
+        # Build a JWK from the public key and attach the kid.
+        pub_jwk = json.loads(jose_jwk.dumps(key.public_key()))
+        pub_jwk["kid"] = kid
+        jwks = {"keys": [pub_jwk]}
+
+        now = 1_700_000_000
+        payload = {
+            "sub": "user-abc",
+            "email": "abc@example.com",
+            "realm_access": {"roles": ["operator", "offline_access", "default-roles-x"]},
+            "aud": "beacon-station",
+            "iss": "http://keycloak/auth/realms/test",
+            "exp": now + 3600,
+            "iat": now,
+            "nonce": "n-1",
+        }
+        token = jose_jwt.encode(
+            payload, private_pem, algorithm="RS256", headers={"kid": kid}
+        )
+
+        validator = OIDCValidator()
+
+        async def fake_get_jwks():
+            return jwks
+
+        monkeypatch.setattr(validator, "get_jwks", fake_get_jwks)
+
+        claims = await validator.validate_token(token)
+        assert claims.sub == "user-abc"
+        assert claims.email == "abc@example.com"
+        # offline_access and default-roles-* are stripped.
+        assert claims.roles == ["operator"]
+        assert claims.nonce == "n-1"
+
+    async def test_tampered_signature_rejected(self, monkeypatch):
+        import json
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives import serialization
+        from jose import jwk as jose_jwk
+        from jose import jwt as jose_jwt
+
+        settings.demo_mode = False
+        settings.oidc_issuer_url = "http://keycloak/auth/realms/test"
+        settings.oidc_client_id = "beacon-station"
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        private_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        kid = "test-kid-2"
+        pub_jwk = json.loads(jose_jwk.dumps(key.public_key()))
+        pub_jwk["kid"] = kid
+        jwks = {"keys": [pub_jwk]}
+
+        now = 1_700_000_000
+        payload = {
+            "sub": "user-abc",
+            "aud": "beacon-station",
+            "iss": "http://keycloak/auth/realms/test",
+            "exp": now + 3600,
+            "iat": now,
+        }
+        token = jose_jwt.encode(
+            payload, private_pem, algorithm="RS256", headers={"kid": kid}
+        )
+        # Corrupt the signature segment.
+        header, body, sig = token.split(".")
+        tampered = f"{header}.{body}." + ("A" * len(sig))
+
+        validator = OIDCValidator()
+
+        async def fake_get_jwks():
+            return jwks
+
+        monkeypatch.setattr(validator, "get_jwks", fake_get_jwks)
+
+        with pytest.raises(HTTPException) as exc:
+            await validator.validate_token(tampered)
+        assert exc.value.status_code == 401
+
+    async def test_unknown_kid_rejected(self, monkeypatch):
+        import json
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from jose import jwk as jose_jwk
+        from jose import jwt as jose_jwt
+
+        settings.demo_mode = False
+        settings.oidc_issuer_url = "http://keycloak/auth/realms/test"
+        settings.oidc_client_id = "beacon-station"
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        from cryptography.hazmat.primitives import serialization
+        private_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        pub_jwk = json.loads(jose_jwk.dumps(key.public_key()))
+        pub_jwk["kid"] = "known-kid"
+        jwks = {"keys": [pub_jwk]}
+
+        now = 1_700_000_000
+        payload = {
+            "sub": "user-abc",
+            "aud": "beacon-station",
+            "iss": "http://keycloak/auth/realms/test",
+            "exp": now + 3600,
+            "iat": now,
+        }
+        # Token advertises a kid that is not present in the JWKS.
+        token = jose_jwt.encode(
+            payload, private_pem, algorithm="RS256", headers={"kid": "missing-kid"}
+        )
+
+        validator = OIDCValidator()
+
+        async def fake_get_jwks():
+            return jwks
+
+        monkeypatch.setattr(validator, "get_jwks", fake_get_jwks)
+
+        with pytest.raises(HTTPException) as exc:
+            await validator.validate_token(token)
+        assert exc.value.status_code == 401
