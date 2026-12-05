@@ -1,8 +1,14 @@
 # Changelog
 
+## 1.11.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.10.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.
+
+- auth-oidc: fixed real RS256 JWT signature validation in `backend/app/core/auth.py` (use `jose.jwk.construct` instead of the non-existent `jwt.algorithms.RSAAlgorithm.from_jwk`); repaired the signature-verification tests in `backend/tests/test_oidc.py`. Backend suite: 29 passed.
 
 ## 1.9.0 — work-in-progress checkpoint
 

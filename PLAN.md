@@ -37,7 +37,7 @@ Acceptance:
 
 Implementation: `backend/app/core/auth.py`, `backend/app/api/auth.py`, `backend/tests/test_oidc.py`
 
-Tests: `backend/tests/test_oidc.py::TestTokenClaims::test_token_claims_creation`, `backend/tests/test_oidc.py::TestTokenClaims::test_token_claims_defaults`, `backend/tests/test_oidc.py::TestOIDCValidatorDemoMode::test_demo_mode_returns_valid_claims`, `backend/tests/test_oidc.py::TestOIDCValidatorDemoMode::test_demo_mode_without_credentials_raises`, `backend/tests/test_oidc.py::TestOIDCValidatorInputValidation::test_none_token_raises_401`, `backend/tests/test_oidc.py::TestOIDCValidatorInputValidation::test_empty_token_raises_401`, `backend/tests/test_oidc.py::TestOIDCValidatorInputValidation::test_malformed_token_raises_401`
+Tests: `backend/tests/test_oidc.py::TestTokenClaims::test_token_claims_creation`, `backend/tests/test_oidc.py::TestTokenClaims::test_token_claims_defaults`, `backend/tests/test_oidc.py::TestOIDCValidatorDemoMode::test_demo_mode_returns_valid_claims`, `backend/tests/test_oidc.py::TestOIDCValidatorDemoMode::test_demo_mode_without_credentials_raises`, `backend/tests/test_oidc.py::TestOIDCValidatorInputValidation::test_none_token_raises_401`, `backend/tests/test_oidc.py::TestOIDCValidatorInputValidation::test_empty_token_raises_401`, `backend/tests/test_oidc.py::TestOIDCValidatorInputValidation::test_malformed_token_raises_401`, `backend/tests/test_oidc.py::TestOIDCValidatorSignatureVerification::test_valid_signature_accepted`, `backend/tests/test_oidc.py::TestOIDCValidatorSignatureVerification::test_tampered_signature_rejected`, `backend/tests/test_oidc.py::TestOIDCValidatorSignatureVerification::test_unknown_kid_rejected`
 
 ### plan-management — Plan Management: CRUD, persistence, token-efficient storage
 

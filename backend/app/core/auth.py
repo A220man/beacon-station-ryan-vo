@@ -2,7 +2,7 @@ from typing import Optional, Dict, Any, List
 from dataclasses import dataclass
 from functools import lru_cache
 import httpx
-from jose import jwt, JWTError
+from jose import jwt, JWTError, jwk
 from jose.utils import base64url_decode
 import structlog
 from fastapi import Depends, HTTPException, status, Request
@@ -56,7 +56,7 @@ class OIDCValidator:
             return None
         for key in jwks.get("keys", []):
             if key.get("kid") == kid:
-                return jwt.algorithms.RSAAlgorithm.from_jwk(key)
+                return jwk.construct(key, "RS256")
         return None
 
     async def validate_token(self, token: str) -> TokenClaims:
@@ -90,7 +90,7 @@ class OIDCValidator:
                 jwks = await self.get_jwks()
                 for k in jwks.get("keys", []):
                     if k.get("kid") == kid:
-                        key = jwt.algorithms.RSAAlgorithm.from_jwk(k)
+                        key = jwk.construct(k, "RS256")
                         break
             if not key:
                 raise JWTError(f"Key not found for kid: {kid}")
