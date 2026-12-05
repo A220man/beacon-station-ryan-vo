@@ -160,11 +160,12 @@ class TestOIDCValidatorSignatureVerification:
         )
         kid = "test-kid-1"
         # Build a JWK from the public key and attach the kid.
-        pub_jwk = json.loads(jose_jwk.dumps(key.public_key()))
+        pub_jwk = jose_jwk.construct(key.public_key(), 'RS256').to_dict()
         pub_jwk["kid"] = kid
         jwks = {"keys": [pub_jwk]}
 
-        now = 1_700_000_000
+        import time as _time
+        now = int(_time.time())
         payload = {
             "sub": "user-abc",
             "email": "abc@example.com",
@@ -211,7 +212,7 @@ class TestOIDCValidatorSignatureVerification:
             encryption_algorithm=serialization.NoEncryption(),
         )
         kid = "test-kid-2"
-        pub_jwk = json.loads(jose_jwk.dumps(key.public_key()))
+        pub_jwk = jose_jwk.construct(key.public_key(), 'RS256').to_dict()
         pub_jwk["kid"] = kid
         jwks = {"keys": [pub_jwk]}
 
@@ -258,7 +259,7 @@ class TestOIDCValidatorSignatureVerification:
             format=serialization.PrivateFormat.PKCS8,
             encryption_algorithm=serialization.NoEncryption(),
         )
-        pub_jwk = json.loads(jose_jwk.dumps(key.public_key()))
+        pub_jwk = jose_jwk.construct(key.public_key(), 'RS256').to_dict()
         pub_jwk["kid"] = "known-kid"
         jwks = {"keys": [pub_jwk]}
 
