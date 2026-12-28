@@ -101,7 +101,7 @@ class OIDCValidator:
                 algorithms=["RS256"],
                 audience=settings.oidc_client_id,
                 issuer=settings.oidc_issuer_url,
-                options={"verify_aud": bool(settings.oidc_client_id)},
+                options={"verify_aud": bool(settings.oidc_client_id), "verify_exp": True},
             )
 
             roles = claims.get("realm_access", {}).get("roles", [])
